@@ -2,6 +2,12 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.5.6
+
+**Security: `cross-spawn` is bumped from 7.0.6 to 7.1.2 to fix [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) (high), argument injection on Windows through backslashes before a double quote.** `cross-spawn` reaches the connector only transitively, through `@modelcontextprotocol/sdk`, whose stdio client uses it; the connector's own code launches PixInsight with Node's `child_process` and never calls `cross-spawn`. Lockfile-only change, no behaviour change. (#50)
+
+- The `.mcpb` bundle on the GitHub release is built from the lockfile, so every bundle up to 2.5.5 shipped 7.0.6; this release's bundle ships 7.1.2. A fresh `npm install -g pixinsight-connector` or `npx -y pixinsight-connector` already resolved a fixed 7.1.x, because the npm package does not ship the lockfile.
+
 ## 2.5.5
 
 **`scan_workspace` now reports `hasWCS: true` for solutions saved by PixInsight 1.9.5 and later.** It required the `PCL:AstrometricSolution:*` property ids that PixInsight 1.8.9-2 to 1.9.4 wrote. 1.9.5 stores the solution in the standard XISF namespace, `AstrometricSolution:*` (only the `Generation` and `Grid` sub-blocks keep the `PCL:` prefix), so every file it saved was reported as having no solution. The fix has unit tests that fail on the old code and an opt-in live test (`PIXINSIGHT_CONNECTOR_LIVE=1`) that was run on PixInsight 1.9.5 and fails on the old scanner.
