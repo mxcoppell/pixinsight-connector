@@ -9,12 +9,12 @@
     "id": "1385783662"
   },
   "websiteUrl": "https://github.com/mxcoppell/pixinsight-connector#readme",
-  "version": "2.5.6",
+  "version": "2.5.7",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "pixinsight-connector",
-      "version": "2.5.6",
+      "version": "2.5.7",
       "transport": {
         "type": "stdio"
       },

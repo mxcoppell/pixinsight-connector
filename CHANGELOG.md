@@ -2,6 +2,12 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.5.7
+
+**Security: `hono` is bumped from 4.13.18 to 4.13.28 to fix [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) (low), an unchecked `Host` header in its AWS Lambda adapters, along with the other security fixes in [hono's releases](https://github.com/honojs/hono/releases) up to 4.13.28.** `hono` reaches the connector only transitively, through `@modelcontextprotocol/sdk`, whose HTTP server transport uses it; the connector serves over stdio and never calls `hono`. Lockfile-only change, no behaviour change. (#54)
+
+- The `.mcpb` bundle on the GitHub release is built from the lockfile, so the 2.5.6 bundle shipped 4.13.18; this release's bundle ships 4.13.28. The npm package does not ship the lockfile, so a fresh `npm install -g pixinsight-connector` or `npx -y pixinsight-connector` resolves `hono` itself.
+
 ## 2.5.6
 
 **Security: `cross-spawn` is bumped from 7.0.6 to 7.1.2 to fix [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) (high), argument injection on Windows through backslashes before a double quote.** `cross-spawn` reaches the connector only transitively, through `@modelcontextprotocol/sdk`, whose stdio client uses it; the connector's own code launches PixInsight with Node's `child_process` and never calls `cross-spawn`. Lockfile-only change, no behaviour change. (#50)
