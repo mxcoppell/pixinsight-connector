@@ -22,8 +22,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { toPixPath, installDirs, PlatformError } from '../platform.mjs';
 import { configuredMarsFiles } from './processes.mjs';
+import { GAIA_RELEASES as RELEASE_TABLE } from './gaia-releases.mjs';
 
-const GAIA_RELEASES = [['DR2', 1], ['EDR3', 2], ['DR3', 3], ['DR3/SP', 4]];
+const GAIA_RELEASES = ['DR2', 'EDR3', 'DR3', 'DR3/SP', 'DR4', 'DR4/SP', 'DR4/PT']
+  .map((name) => [name, RELEASE_TABLE.find((r) => r.name === name).id]);
 const XTERMINATORS = ['BlurXTerminator', 'NoiseXTerminator', 'StarXTerminator'];
 const SECTIONS = ['gaia', 'mars', 'xterminators', 'processes', 'system'];
 const PROBED_PROCESSES = ['MultiscaleAdaptiveStretch', 'MultiscaleGradientCorrection', ...XTERMINATORS];
@@ -58,11 +60,13 @@ export function gaiaPjsr(ra, dec) {
   } catch (e) {}
   if (!out.installed) return JSON.stringify(out);
   var rels = ${JSON.stringify(GAIA_RELEASES)};
-  var firstValid = null;
+  var firstValid = null, firstId = null;
   for (var i = 0; i < rels.length; i++) {
+    var id = typeof rels[i][1] === "string" ? Gaia[rels[i][1]] : rels[i][1];
+    if (id === undefined) continue;
     var g = new Gaia;
     g.command = "get-info";
-    g.dataRelease = rels[i][1];
+    g.dataRelease = id;
     var ok = false, err = null;
     // A release with no files prints "No database files have been selected" as a console error.
     console.beginLog();
@@ -78,11 +82,11 @@ export function gaiaPjsr(ra, dec) {
       magnitudeLow: g.databaseMagnitudeLow, magnitudeHigh: g.databaseMagnitudeHigh,
       meanSpectra: !!g.databaseHasMeanSpectrumData, spectrumStartNm: g.databaseSpectrumStart,
       spectrumStepNm: g.databaseSpectrumStep, spectrumCount: g.databaseSpectrumCount });
-    if (g.isValid && firstValid === null) firstValid = i;
+    if (g.isValid && firstValid === null) { firstValid = i; firstId = id; }
   }
   if (firstValid !== null) {
     var s = new Gaia;
-    s.command = "search"; s.dataRelease = rels[firstValid][1];
+    s.command = "search"; s.dataRelease = firstId;
     s.centerRA = ${Number(ra)}; s.centerDec = ${Number(dec)}; s.radius = 0.1;
     s.magnitudeLow = -2; s.magnitudeHigh = 14; s.generateTextOutput = false; s.verbosity = 0;
     var t0 = Date.now(), sok = false, serr = null;
@@ -316,7 +320,7 @@ export async function inspectEnvironment(api, input = {}) {
 const inspectEnvironmentTool = {
   name: 'inspect_environment',
   description:
-    'Report what this PixInsight installation has, by asking PixInsight. gaia: Gaia get-info for DR2, EDR3, DR3 and DR3/SP ' +
+    'Report what this PixInsight installation has, by asking PixInsight. gaia: Gaia get-info for DR2, EDR3, DR3 and DR3/SP, plus DR4, DR4/SP and DR4/PT on a build that has them ' +
     '(valid, database files, magnitude range, mean spectra) and a 0.1-degree search on the lowest valid release. ' +
     'mars: one MultiscaleGradientCorrection run per MARS file (from PixInsight settings, or mars_files) on a temporary ' +
     'synthetic plate-solved image; per file: readable, missing or corrupt, and how many MARS reference images cover the ' +

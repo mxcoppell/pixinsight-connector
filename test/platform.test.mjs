@@ -243,3 +243,17 @@ test('installDirs refuses a path that is not the ImageSolver script of an instal
   assert.throws(() => installDirs('/fake/ImageSolver.js'), PlatformError);
   assert.throws(() => installDirs(undefined), /scripts folder/);
 });
+
+test('windows settings path is under %APPDATA%\\Pleiades, with %APPDATA%\\PixInsight as a fallback (issue #53)', () => {
+  const at = (existing) => resolvePlatform({
+    env: { PIXINSIGHT_BIN: 'C:\\pi.exe', APPDATA: 'C:\\Roaming' },
+    platform: 'win32',
+    homeDir: 'C:\\Users\\u',
+    existsSync: (candidate) => existing.includes(candidate),
+  }).settingsPath;
+  const pleiades = 'C:\\Roaming\\Pleiades\\core-001-pxi.settings';
+  const older = 'C:\\Roaming\\PixInsight\\core-001-pxi.settings';
+  assert.equal(at([pleiades, older]), pleiades);
+  assert.equal(at([older]), older);
+  assert.equal(at([]), pleiades);
+});

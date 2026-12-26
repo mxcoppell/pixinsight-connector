@@ -424,3 +424,28 @@ test('the dead assignments are gone: ABE useBezierSurface/verbosity, HDRMT scali
   assert.match(spcc.emitted[0], /P\.neutralizeBackground = true;/);
   assert.ok(checkedNames(spcc.emitted[0]).includes('neutralizeBackground'));
 });
+
+test('run_spfc leaves the catalog at the process default unless data_release names one (issue #52)', async () => {
+  const { mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  mkdirSync('test/fixtures', { recursive: true });
+  const dbPath = 'test/fixtures/filters4.xspd';
+  writeFileSync(dbPath, '<Filter name="Ideal QE curve" channel="Q" data="1,1"/>');
+  try {
+    const run = async (input) => {
+      const { ctx, emitted } = createFakeBridge({ replies: ['ok'] });
+      const api = apiFrom(ctx, { platform: { ...apiFrom(ctx).platform, filterDbPath: dbPath } });
+      const out = await byName.run_spfc.handler(api, { view_id: 'L', filter: 'Ha', ...input });
+      return { out, code: emitted[0] };
+    };
+    assert.doesNotMatch((await run({})).code, /catalogId/);
+    assert.match((await run({ data_release: 'DR3/SP' })).code, /P\.catalogId = "GaiaDR3SP"/);
+    const dr4 = (await run({ data_release: 'DR4/SP' })).code;
+    assert.match(dr4, /P\.catalogId = "GaiaDR4SP"/);
+    assert.match(dr4, /if \(Gaia\.DataRelease_4_SP === undefined\) throw/);
+    const bad = await run({ data_release: 'DR3' });
+    assert.equal(bad.out.isError, true);
+    assert.equal(bad.code, undefined);
+  } finally {
+    rmSync(dbPath, { force: true });
+  }
+});

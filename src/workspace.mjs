@@ -9,7 +9,7 @@
 // $PIXINSIGHT_CONNECTOR_WORKSPACE > the launch folder (cwd).
 //
 // A workspace is unusable when it is the filesystem root, the user's home
-// directory itself, a folder that does not exist or cannot be written, or one
+// directory itself, a folder inside the Windows system folder, a folder that does not exist or cannot be written, or one
 // whose state folder PixInsight cannot run the watcher script from (a comma
 // or a double quote in its path; see scriptPathProblem). A
 // harness may launch the server from a folder that means nothing (Claude
@@ -138,6 +138,8 @@ function unusableReason(dir, { env, homeDir, platform, fs }) {
   const at = dirReal ?? dir;
   if (path.parse(at).root === at) return 'is the filesystem root';
   if (homeDir && canon(at) === canon(real(homeDir) ?? path.resolve(homeDir))) return 'is the home directory itself';
+  const systemRoot = platform === 'win32' ? env.SystemRoot || env.SYSTEMROOT || env.windir : null;
+  if (systemRoot && isInside(at, real(systemRoot) ?? systemRoot, platform)) return 'is inside the Windows system folder';
   let st;
   try { st = dirReal === null ? null : fs.statSync(dirReal); } catch { st = null; }
   if (!st) return 'does not exist';

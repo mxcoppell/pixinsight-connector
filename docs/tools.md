@@ -9,7 +9,7 @@ shows what loaded.
 | Tool | Group | What it does |
 |---|---|---|
 | `align_files` | Align | Register image files onto a reference image file with StarAlignment, file to file (no views are opened) |
-| `run_plate_solve` | Astrometry | Plate solve an open image with ImageSolver against the local Gaia DR3/SP database (offline) |
+| `run_plate_solve` | Astrometry | Plate solve an open image with ImageSolver against a local Gaia database (offline): the newest release the install reports valid, in the order DR4, DR4/SP, DR3/SP, DR3, EDR3, DR2, unless data_release names one |
 | `copy_astrometric_solution` | Astrometry | Copy the astrometric solution (WCS) and observation keywords from a source image file to a target view |
 | `verify_astrometry` | Astrometry verify | Measure how well an open image's astrometric solution reproduces the sky, with the engine of PixInsight's AstrometricSolutionVerifier script (PixInsight 1.9.5 or later), run without its dialog: no deviation map, graphs, files or new windows, and the image is not modified |
 | `catalog_stars` | Catalog | List catalogue stars over a plate-solved view from PixInsight's local Gaia database: one Gaia search centred on the image, with a radius reaching its corners (plus margin_fraction), down to mag_limit |

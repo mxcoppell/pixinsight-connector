@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import { defineProcessTool, PJSR_NEED_PARAMS, needParamsCall } from '../define.mjs';
 import { toPixPath, PlatformError } from '../platform.mjs';
+import { GAIA_RELEASES } from './gaia-releases.mjs';
 
 const q = (s) => JSON.stringify(String(s));
 
@@ -479,12 +480,15 @@ const findFilters = {
   },
 };
 
+const SPFC_RELEASES = GAIA_RELEASES.filter((r) => r.spfc);
+
 const runSpfc = {
   name: 'run_spfc',
   description: 'Run SpectrophotometricFluxCalibration: writes the flux metadata that run_mgc requires. The image must be plate-solved and linear. ' +
     'Needs the camera QE curve (default "Ideal QE curve"; pass qe_name for the real sensor, see find_filters) and the filter curve. ' +
     `MONO image: pass filter (${bandNames}) and optionally filter_name (a measured curve from the database; otherwise a flat passband from wavelength_nm/bandwidth_nm is used). ` +
-    'COLOR image: omit filter and pass red_filter_name, green_filter_name, blue_filter_name (otherwise flat R/G/B passbands).',
+    'COLOR image: omit filter and pass red_filter_name, green_filter_name, blue_filter_name (otherwise flat R/G/B passbands). ' +
+    'The Gaia catalog is the process\'s own default unless data_release names one.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -494,6 +498,7 @@ const runSpfc = {
       wavelength_nm: { type: 'number', description: 'Mono: filter center wavelength in nm, if filter_name is not given' },
       bandwidth_nm: { type: 'number', description: 'Mono: filter bandwidth in nm, if filter_name is not given' },
       qe_name: { type: 'string', description: 'Camera QE curve name (default "Ideal QE curve")' },
+      data_release: { type: 'string', enum: SPFC_RELEASES.map((r) => r.name), description: 'Gaia spectrophotometric release; omitted, the process default' },
       red_filter_name: { type: 'string', description: 'Color: measured R filter curve name from find_filters' },
       green_filter_name: { type: 'string', description: 'Color: measured G filter curve name from find_filters' },
       blue_filter_name: { type: 'string', description: 'Color: measured B filter curve name from find_filters' },
@@ -502,6 +507,10 @@ const runSpfc = {
   },
   async handler(api, input) {
     const PROC = 'SpectrophotometricFluxCalibration';
+    const release = input.data_release === undefined ? null : SPFC_RELEASES.find((r) => r.name === input.data_release);
+    if (release === undefined) {
+      return { isError: true, text: `Unknown data_release "${input.data_release}". Use one of: ${SPFC_RELEASES.map((r) => r.name).join(', ')}.` };
+    }
     const qe = findCurve(api, input.qe_name || 'Ideal QE curve', 'Q');
     let setup;
     let described;
@@ -524,8 +533,9 @@ const runSpfc = {
       described = parts.map(({ c, curve }) => `${c}: ${curve ? curve.name : 'flat passband'}`).join(', ');
     }
     await run(api, `${need(input.view_id)}
+      ${typeof release?.id === 'string' ? `if (Gaia.${release.id} === undefined) throw new Error(${q(`Gaia ${release.name} is not supported by this PixInsight`)});` : ''}
       var P = new ${PROC};
-      P.catalogId = 'GaiaDR3SP';
+      ${release ? `P.catalogId = ${q(release.spfc)};` : ''}
       ${setup}
       P.deviceQECurve = ${q(qe.data)}; P.deviceQECurveName = ${q(qe.name)};
       P.generateGraphs = false; P.generateTextFiles = false; P.generateStarMaps = false;

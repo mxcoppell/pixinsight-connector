@@ -4,9 +4,11 @@
 // class the watcher already includes — there is no executeOn() for it.
 // ============================================================================
 import { toPixPath } from '../platform.mjs';
+import { GAIA_RELEASES } from './gaia-releases.mjs';
 
 const q = (s) => JSON.stringify(String(s));
 const SENTINEL = '@@SOLVE@@';
+const SOLVER_RELEASES = GAIA_RELEASES.filter((r) => r.solver);
 
 // Scale-seed factors tried in order when the seeded solve fails: the seed, then 0.5x, 2x, 1/3x, 3x.
 const SCALE_FACTORS = [1, 0.5, 2, 1 / 3, 3];
@@ -26,6 +28,8 @@ function plateSolveScript(opts) {
     jd: pos(opts.jd),
     starsDir: opts.starsDir,
     factors: opts.scaleSearch === false ? [1] : SCALE_FACTORS,
+    release: opts.release ?? null,
+    releases: SOLVER_RELEASES.map((r) => [r.name, r.id, r.solver]),
     recursive: typeof opts.recursiveSplines === 'boolean' ? opts.recursiveSplines : null,
   };
   return `
@@ -78,7 +82,26 @@ function plateSolveScript(opts) {
         throw new Error('No RA/Dec seed: pass ra_deg and dec_deg (approximate is fine, within a fraction of the field).');
       if (!(m.resolution > 0)) throw new Error('No scale seed: pass pixel_scale (arcsec/px) or focal_length_mm + pixel_size_um.');
       e.solverCfg.catalogMode = CatalogMode.LocalXPSDServer;
-      e.solverCfg.catalog = 'GaiaDR3SP_XPSD';
+      // The newest release this install reports valid (get-info only, no search), or the one asked for.
+      var __known = function (id) {
+        return typeof CatalogRegistry === 'undefined' || !CatalogRegistry.findById || CatalogRegistry.findById(id) !== null;
+      };
+      var __catalog = null;
+      for (var r = 0; typeof Gaia === 'function' && r < __o.releases.length && __catalog === null; r++) {
+        var __name = __o.releases[r][0], __id = __o.releases[r][1], __solverId = __o.releases[r][2];
+        if (__o.release !== null && __name !== __o.release) continue;
+        if (typeof __id === 'string') __id = Gaia[__id];
+        if (__id === undefined || !__known(__solverId)) continue;
+        var __g = new Gaia; __g.command = 'get-info'; __g.dataRelease = __id;
+        console.beginLog();
+        try { __g.executeGlobal(); } catch (ge) {}
+        console.endLog();
+        if (__g.isValid) __catalog = __solverId;
+      }
+      if (__catalog === null && __o.release !== null) throw new Error('Gaia ' + __o.release + ' is not available: this PixInsight has no valid database for it');
+      // Nothing recognised: ImageSolver's own "most recent installed" id where it has one, which reports the problem itself.
+      if (__catalog === null) __catalog = typeof CatalogRegistry !== 'undefined' && CatalogRegistry.findById && CatalogRegistry.findById('Gaia_XPSD') !== null ? 'Gaia_XPSD' : 'GaiaDR3SP_XPSD';
+      e.solverCfg.catalog = __catalog;
       // The star lists ImageSolver hands StarAlignment go under scratchDir instead of PixInsight's
       // temp folder; the library's own path function is put back afterwards.
       if (!File.directoryExists(__o.starsDir)) File.createDirectory(__o.starsDir, true);
@@ -139,7 +162,7 @@ function parsePlateSolveResult(text) {
 
 const runPlateSolve = {
   name: 'run_plate_solve',
-  description: 'Plate solve an open image with ImageSolver against the local Gaia DR3/SP database (offline). Adds the astrometric solution needed by run_spfc, run_mgc and run_spcc. Needs an approximate position (ra_deg, dec_deg; within a fraction of the field is enough) and scale (pixel_scale in arcsec/px, or focal_length_mm + pixel_size_um) unless the image keywords already carry RA, DEC and FOCALLEN/XPIXSZ. If the seeded solve fails, it is retried with the scale seed multiplied by 0.5, 2, 1/3 and 3 in turn (scale_search false tries the seed only). The result gives the solved scale from the solution, the expected scale (the seed, or the one the keywords give) and their ratio, which is far from 1 for a master a stacker resampled or drizzled. Observation time is read from DATE-OBS/DATE, else today. The result also states whether distortion correction and recursive surface splines were on.',
+  description: 'Plate solve an open image with ImageSolver against a local Gaia database (offline): the newest release the install reports valid, in the order DR4, DR4/SP, DR3/SP, DR3, EDR3, DR2, unless data_release names one. Adds the astrometric solution needed by run_spfc, run_mgc and run_spcc. Needs an approximate position (ra_deg, dec_deg; within a fraction of the field is enough) and scale (pixel_scale in arcsec/px, or focal_length_mm + pixel_size_um) unless the image keywords already carry RA, DEC and FOCALLEN/XPIXSZ. If the seeded solve fails, it is retried with the scale seed multiplied by 0.5, 2, 1/3 and 3 in turn (scale_search false tries the seed only). The result gives the solved scale from the solution, the expected scale (the seed, or the one the keywords give) and their ratio, which is far from 1 for a master a stacker resampled or drizzled. Observation time is read from DATE-OBS/DATE, else today. The result also states whether distortion correction and recursive surface splines were on.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -150,13 +173,18 @@ const runPlateSolve = {
       focal_length_mm: { type: 'number', description: 'Focal length in mm (use with pixel_size_um instead of pixel_scale)' },
       pixel_size_um: { type: 'number', description: 'Pixel size in microns' },
       observation_jd: { type: 'number', description: 'Julian date of the observation (only if no DATE-OBS/DATE keyword)' },
+      data_release: { type: 'string', enum: SOLVER_RELEASES.map((r) => r.name), description: 'Gaia data release to solve against; omitted, the newest valid one' },
       scale_search: { type: 'boolean', description: 'Retry with wider scale seeds when the seeded solve fails (default true)' },
       recursive_splines: { type: 'boolean', description: 'ImageSolver\'s "Recursive surface splines" distortion option (ImageSolver 6.5.0, PixInsight 1.9.5): models distortion with all matched stars as local surface splines over a quadtree. Omitted, the option keeps the value ImageSolver has. An older ImageSolver fails the call.' },
     },
     required: ['view_id'],
   },
   async handler(api, input) {
+    if (input.data_release !== undefined && !SOLVER_RELEASES.some((x) => x.name === input.data_release)) {
+      return { isError: true, text: `Unknown data_release "${input.data_release}". Use one of: ${SOLVER_RELEASES.map((x) => x.name).join(', ')}.` };
+    }
     const r = await api.pjsr(plateSolveScript({
+      release: input.data_release,
       viewId: input.view_id,
       raDeg: input.ra_deg, decDeg: input.dec_deg,
       pixelScale: input.pixel_scale, focalMm: input.focal_length_mm, pixelSizeUm: input.pixel_size_um,

@@ -13,7 +13,7 @@
 //   ImageSolver       | <root>/src/scripts/ImageSolver/ImageSolver.js  | same, under root              | same, under root
 //   filters DB        | <root>/library/filters.xspd                    | same                          | same
 //   white refs        | <root>/library/white-references.xspd           | same                          | same
-//   core settings     | ~/Library/PixInsight/core-001-pxi.settings     | %APPDATA%\PixInsight\core-001-pxi.settings | ~/.PixInsight/core-001-pxi.settings
+//   core settings     | ~/Library/PixInsight/core-001-pxi.settings     | %APPDATA%\Pleiades\core-001-pxi.settings   | ~/.PixInsight/core-001-pxi.settings
 //
 // Only the macOS column has been confirmed against a real install; the
 // Windows and Linux columns come from PixInsight's documented layouts and
@@ -97,16 +97,13 @@ const LAYOUTS = {
     imageSolverPath: (root) => joinWin(root, 'src\\scripts\\ImageSolver\\ImageSolver.js'),
     filterDbPath: (root) => joinWin(root, 'library\\filters.xspd'),
     whiteRefPath: (root) => joinWin(root, 'library\\white-references.xspd'),
-    settingsCandidates: (homeDir, env) => {
-      const candidates = [];
-      if (env.APPDATA) candidates.push(joinWin(env.APPDATA, 'PixInsight\\core-001-pxi.settings'));
-      candidates.push(joinWin(homeDir, 'AppData\\Roaming\\PixInsight\\core-001-pxi.settings'));
-      return candidates;
-    },
+    // PixInsight 1.9.6 keeps it in %APPDATA%\\Pleiades; %APPDATA%\\PixInsight stays as a fallback.
+    settingsCandidates: (homeDir, env) => ['Pleiades', 'PixInsight'].flatMap((dir) => [
+      ...(env.APPDATA ? [joinWin(env.APPDATA, `${dir}\\core-001-pxi.settings`)] : []),
+      joinWin(homeDir, `AppData\\Roaming\\${dir}\\core-001-pxi.settings`),
+    ]),
     settingsDefault: (homeDir, env) =>
-      env.APPDATA
-        ? joinWin(env.APPDATA, 'PixInsight\\core-001-pxi.settings')
-        : joinWin(homeDir, 'AppData\\Roaming\\PixInsight\\core-001-pxi.settings'),
+      joinWin(env.APPDATA || joinWin(homeDir, 'AppData\\Roaming'), 'Pleiades\\core-001-pxi.settings'),
   },
   linux: {
     defaultRoot: '/opt/PixInsight',

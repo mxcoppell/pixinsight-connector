@@ -460,7 +460,8 @@ export async function runDoctor(opts = {}) {
     pathExistsCheck('imagesolver', 'ImageSolver script', platform?.imageSolverPath, platform, homeDir,
       'The watcher includes it and will not compile without it. Set PIXINSIGHT_DIR to your PixInsight install root (the folder holding src/ and library/).'),
     pathExistsCheck('filter-db', 'Filter database', platform?.filterDbPath, platform, homeDir),
-    pathExistsCheck('settings', 'Core settings file', platform?.settingsPath, platform, homeDir),
+    pathExistsCheck('settings', 'Core settings file', platform?.settingsPath, platform, homeDir,
+      'PixInsight writes it in your user profile: start PixInsight once and close it. PIXINSIGHT_DIR does not change where it is looked for.'),
   ];
 
   // Safety net: whatever produced a failing check above must also have set a

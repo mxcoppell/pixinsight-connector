@@ -360,3 +360,14 @@ test('a workspace whose state folder has a double quote in its path is unusable'
 test('a space in the path is fine', () => {
   assert.equal(make({ cwd: R('/astro/T one') }).snapshot().usable, true);
 });
+
+test('a folder inside the Windows system folder is unusable (issue #48)', () => {
+  const env = { SystemRoot: 'C:\\Windows' };
+  const at = (cwd, platform = 'win32') => make({ cwd, env, platform }).snapshot();
+  for (const dir of ['C:\\Windows', 'C:\\windows\\system32', 'C:\\WINDOWS\\System32']) {
+    assert.match(at(dir).reason, /Windows system folder/, dir);
+  }
+  assert.equal(at('C:\\Windows-old\\astro').usable, true);
+  assert.equal(at('D:\\astro').usable, true);
+  assert.equal(at('C:\\windows\\system32', 'linux').usable, true);
+});

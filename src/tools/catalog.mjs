@@ -2,17 +2,18 @@
 // catalog_stars: catalogue stars over a plate-solved view, from PixInsight's local Gaia database.
 //
 // One Gaia `search` per call, on one data release. When the caller names no release, the releases
-// are asked `get-info` (the query inspect_environment runs) in the order DR3/SP, DR3, EDR3, DR2 and
+// are asked `get-info` (the query inspect_environment runs) newest first (gaia-releases.mjs) and
 // the earliest valid one is searched. A failed search is reported, never retried on another release:
 // running search after search on different releases has crashed PixInsight's script engine.
-// Gaia `sources` rows are read as [ra, dec, ..., G (5), BP (6), RP (7), ...], the layout of
-// PixInsight's Gaia process.
+// Gaia `sources` rows are [ra, dec, ...]; the G, BP and RP columns are the ones the Gaia process
+// declares (Gaia.sources_magG/BP/RP), else 5, 6 and 7.
 // ============================================================================
 import fs from 'node:fs';
 import path from 'node:path';
 import { q, num, pjsrJson } from './pjsr-args.mjs';
+import { GAIA_RELEASES } from './gaia-releases.mjs';
 
-const RELEASES = [['DR3/SP', 4], ['DR3', 3], ['EDR3', 2], ['DR2', 1]];
+const RELEASES = GAIA_RELEASES.map((r) => [r.name, r.id]);
 const INLINE_MAX = 200;
 
 function sanitizeSupplement(list) {
@@ -42,16 +43,18 @@ export function catalogStarsPjsr(o) {
   // Pick the release: the one asked for, or the earliest valid one by get-info. get-info only; no searches.
   var rels = o.release ? [o.release] : o.order, rel = null, probed = [];
   for (var i = 0; i < rels.length && rel === null; i++) {
-    var g = new Gaia; g.command = 'get-info'; g.dataRelease = rels[i][1];
+    var id = typeof rels[i][1] === 'string' ? Gaia[rels[i][1]] : rels[i][1];
+    if (id === undefined) continue;
+    var g = new Gaia; g.command = 'get-info'; g.dataRelease = id;
     var err = null;
     console.beginLog();
     try { g.executeGlobal(); } catch (e) { err = String(e && e.message ? e.message : e); }
     var el = errorsOf(console.endLog()); if (err === null && el.length) err = el.join(' ; ');
     probed.push({ release: rels[i][0], valid: !!g.isValid, error: err });
-    if (g.isValid) rel = rels[i];
+    if (g.isValid) rel = [rels[i][0], id];
   }
   if (rel === null) {
-    throw new Error(o.release ? 'Gaia ' + o.release[0] + ' is not installed or not valid' + (probed[0].error ? ': ' + probed[0].error : '')
+    throw new Error(o.release ? 'Gaia ' + o.release[0] + ' is not installed or not valid' + (probed.length && probed[0].error ? ': ' + probed[0].error : '')
       : 'No valid Gaia data release is installed (tried ' + probed.map(function (p) { return p.release; }).join(', ') + ')');
   }
   var im = w.mainView.image, W = im.width, H = im.height;
@@ -88,7 +91,8 @@ export function catalogStarsPjsr(o) {
     if (inFrame) { s.peak = peakAt(p.x, p.y); if (o.saturationLevel !== null) s.saturated = s.peak >= o.saturationLevel; }
     stars.push(s);
   }
-  for (var j = 0; j < src.length; j++) { var r = src[j]; add(r[0], r[1], num(r[5]), num(r[6]), num(r[7]), null); }
+  var iG = Gaia.sources_magG === undefined ? 5 : Gaia.sources_magG, iBP = Gaia.sources_magBP === undefined ? 6 : Gaia.sources_magBP, iRP = Gaia.sources_magRP === undefined ? 7 : Gaia.sources_magRP;
+  for (var j = 0; j < src.length; j++) { var r = src[j]; add(r[0], r[1], num(r[iG]), num(r[iBP]), num(r[iRP]), null); }
   var merged = 0;
   for (var u = 0; u < o.supplement.length; u++) {
     var sp = o.supplement[u], pp = w.celestialToImage(new Point(sp.ra, sp.dec));
@@ -115,8 +119,8 @@ const catalogStars = {
     'List catalogue stars over a plate-solved view from PixInsight\'s local Gaia database: one Gaia search centred on the image, ' +
     'with a radius reaching its corners (plus margin_fraction), down to mag_limit. Per star: image x, y, RA, Dec, G, BP-RP where the ' +
     'catalogue has them, whether it falls inside the frame, and for in-frame stars the peak luminance in a 5x5 box (with saturated = ' +
-    'peak >= saturation_level when that is given). data_release omitted: releases are asked get-info in the order DR3/SP, DR3, EDR3, ' +
-    'DR2 and the earliest of them that reports valid is searched; a failed search is reported, not retried on another release. supplement adds stars the ' +
+    'peak >= saturation_level when that is given). data_release omitted: releases are asked get-info in the order DR4, DR4/SP, DR3/SP, DR3, EDR3, ' +
+    'DR2, DR4/PT and the earliest of them that reports valid is searched; a failed search is reported, not retried on another release. supplement adds stars the ' +
     'catalogue lacks (marked with their name); a Gaia star within merge_px of one is replaced by it. Sorted by G, brightest at the top. ' +
     'The full list is written to a JSON file under <workspace>/agentic/scratch/catalog; the reply carries it inline up to 200 stars.',
   inputSchema: {
@@ -124,7 +128,7 @@ const catalogStars = {
     properties: {
       view_id: { type: 'string', description: 'Plate-solved view' },
       mag_limit: { type: 'number', description: 'Faintest G magnitude listed' },
-      data_release: { type: 'string', enum: RELEASES.map((r) => r[0]), description: 'Gaia data release to search; omitted, the earliest valid one in the order DR3/SP, DR3, EDR3, DR2' },
+      data_release: { type: 'string', enum: RELEASES.map((r) => r[0]), description: 'Gaia data release to search; omitted, the earliest valid one in the order DR4, DR4/SP, DR3/SP, DR3, EDR3, DR2, DR4/PT' },
       margin_fraction: { type: 'number', description: 'Extra search radius as a fraction of the centre-to-corner radius (default 0.05)' },
       saturation_level: { type: 'number', description: 'Peak luminance at or above which an in-frame star is flagged saturated; omitted, no flag' },
       supplement: {
