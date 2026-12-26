@@ -2,6 +2,20 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.6.0
+
+**Gaia DR4 (PixInsight 1.9.6) is used where it is installed.** `run_plate_solve` and `run_spfc` were fixed to Gaia DR3/SP, so they ignored DR4 and failed on a machine that had only DR4 databases. `run_plate_solve` now takes the newest release the install reports valid (DR4, DR4/SP, DR3/SP, DR3, EDR3, DR2), and `run_spfc` leaves the catalog at the process's own default. Both take an optional `data_release` to force one. (#52)
+
+- `catalog_stars` and `inspect_environment` know DR4, DR4/SP and DR4/PT. `catalog_stars` searches the newest valid release when none is named.
+- On a machine with DR3/SP, `run_plate_solve` still solves against DR3/SP unless a DR4 database is valid. A machine with only DR3, EDR3 or DR2 can now plate solve.
+- Checked on PixInsight 1.9.5, which has no DR4. The DR4 paths have unit tests only and were not run on PixInsight 1.9.6.
+
+**On Windows, the core settings file is found under `%APPDATA%\Pleiades`.** `doctor` reported it missing and `run_mgc` saw no configured MARS databases; `%APPDATA%\PixInsight` is still tried. (#53)
+
+**A folder inside the Windows system folder (`C:\Windows`) is no longer accepted as the workspace.** Claude Desktop with no target folder set started in `C:\Windows\system32` and reported it usable. (#48)
+
+Thanks to @tomansi, @jin-young and @Supermarine369 for the reports.
+
 ## 2.5.8
 
 **Five measurement tools now include the complete blocks along the bottom and right edges of an image.** Their block scans stopped one block early when a block ended exactly at the image boundary, so an image whose width or height is a multiple of the block size lost its last column or row of blocks; `measure_clipped_blocks` reported zero blocks on a fully clipped 50×50 image at its default block size. Partial blocks at the edges are still skipped. The fix has unit tests on synthetic images that fail on the old code; it was not run on a live PixInsight. (#56)
