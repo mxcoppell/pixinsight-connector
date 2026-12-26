@@ -1,12 +1,40 @@
 name: test
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release from {0}', github.ref_name) || '' }}
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:         # the release button: Actions > test > Run workflow, on main
 permissions:
   contents: read
+concurrency:                 # one button release at a time; every other run is in a group of its own
+  group: ${{ github.event_name == 'workflow_dispatch' && 'release' || github.run_id }}
 jobs:
+  release-check:             # button only: may the version in package.json be released from this commit?
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only the owner, only main, only a version with notes that is not tagged or on npm yet
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [ "$ACTOR" = "$OWNER" ] || stop "Only $OWNER can release; this run was started by $ACTOR."
+          [ "$GITHUB_REF" = refs/heads/main ] || stop "Releases are made from main only, not from $GITHUB_REF."
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          grep -qxF "## $version" CHANGELOG.md || stop "CHANGELOG.md has no section for $version."
+          # A failed lookup ends the step here (bash -e): not knowing is not the same as not released.
+          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+          published="$(npm view "$name" versions --json --prefer-online)"
+          hint="Merge a version bump first. If an earlier run published only part of it, open that run and choose Re-run failed jobs, not Re-run all jobs."
+          [ -z "$tag" ] || stop "v$version is already tagged. $hint"
+          case "$published" in *"\"$version\""*) stop "$name@$version is already on npm. $hint" ;; esac
+          echo "Releasing $name@$version from $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
   test:
     strategy:
       fail-fast: false
@@ -29,9 +57,15 @@ jobs:
       - name: All matrix legs must pass
         run: test "${{ needs.test.result }}" = "success"
 
-  publish:                   # on a v* tag: npm via trusted publishing (OIDC, no token), then the MCP registry
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: gate
+  # On a v* tag or the release button: npm via trusted publishing (OIDC, no token), then the MCP registry.
+  # npm trusts this workflow by its file name, so the button has to live in this file. release-check is
+  # skipped on a tag, and a skipped job skips every job after it unless their `if` says otherwise.
+  publish:
+    if: >-
+      !cancelled() && needs.gate.result == 'success' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && needs.release-check.result == 'success'))
+    needs: [release-check, gate]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,6 +77,7 @@ jobs:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
       - name: The tag must equal v + package.json version
+        if: github.event_name == 'push'
         run: >-
           node -e "const v = 'v' + require('./package.json').version;
           if (process.env.GITHUB_REF_NAME !== v) { console.error('tag ' + process.env.GITHUB_REF_NAME + ' does not match package.json ' + v); process.exit(1); }"
@@ -70,7 +105,11 @@ jobs:
       - run: ./mcp-publisher login github-oidc
       - run: ./mcp-publisher publish
 
-  github-release:            # after publish: the GitHub release, notes from CHANGELOG.md, with the .mcpb bundle
+  # After publish: the GitHub release, notes from CHANGELOG.md, with the .mcpb bundle. After the button it
+  # also makes the tag, last, so a publish that npm refuses leaves no tag behind. A tag made with the
+  # workflow's own token starts no second run.
+  github-release:
+    if: "!cancelled() && needs.publish.result == 'success'"
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -79,6 +118,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      - name: The release tag is v + package.json version
+        run: echo "TAG=v$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Release notes are the CHANGELOG.md section for this version
         run: >-
           node -e "const fs = require('fs'); const v = require('./package.json').version;
@@ -88,14 +129,15 @@ jobs:
       - name: Pack the .mcpb bundle with the runtime dependencies only
         run: |
           npm ci --omit=dev --ignore-scripts
-          npx -y @anthropic-ai/mcpb@2.1.2 pack . "$RUNNER_TEMP/pixinsight-connector-${GITHUB_REF_NAME#v}.mcpb"
+          npx -y @anthropic-ai/mcpb@2.1.2 pack . "$RUNNER_TEMP/pixinsight-connector-${TAG#v}.mcpb"
       - name: Create the release (or replace its bundle when re-run)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bundle="$RUNNER_TEMP/pixinsight-connector-${GITHUB_REF_NAME#v}.mcpb"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$bundle" --clobber
+          if [ "$GITHUB_EVENT_NAME" = push ]; then tag_from=(--verify-tag); else tag_from=(--target "$GITHUB_SHA"); fi
+          bundle="$RUNNER_TEMP/pixinsight-connector-${TAG#v}.mcpb"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$bundle" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$bundle" --title "pixinsight-connector ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+            gh release create "$TAG" "$bundle" --title "pixinsight-connector ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" "${tag_from[@]}"
           fi
