@@ -2,6 +2,14 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.5.8
+
+**Five measurement tools now include the complete blocks along the bottom and right edges of an image.** Their block scans stopped one block early when a block ended exactly at the image boundary, so an image whose width or height is a multiple of the block size lost its last column or row of blocks; `measure_clipped_blocks` reported zero blocks on a fully clipped 50×50 image at its default block size. Partial blocks at the edges are still skipped. The fix has unit tests on synthetic images that fail on the old code; it was not run on a live PixInsight. (#56)
+
+- The tools are `measure_ringing` and `measure_core_clipping` (64 px blocks), `measure_clipped_blocks` (`block_size`, default 50), `measure_subject_detail` (32 px) and `measure_highlight_texture` (16 px, counted from the edge of its region of interest). Results on images where no block ends exactly at the right or bottom boundary are unchanged.
+
+Thanks to @loaff123, who found and fixed it.
+
 ## 2.5.7
 
 **Security: `hono` is bumped from 4.13.18 to 4.13.28 to fix [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) (low), an unchecked `Host` header in its AWS Lambda adapters, along with the other security fixes in [hono's releases](https://github.com/honojs/hono/releases) up to 4.13.28.** `hono` reaches the connector only transitively, through `@modelcontextprotocol/sdk`, whose HTTP server transport uses it; the connector serves over stdio and never calls `hono`. Lockfile-only change, no behaviour change. (#54)
