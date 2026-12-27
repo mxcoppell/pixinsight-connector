@@ -2,6 +2,16 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.6.1
+
+**Three fixes to what the measurement and scan tools report.** Each has unit tests on synthetic data; none was run on a live PixInsight.
+
+- `measure_ringing` and `measure_core_clipping` now find the brightest block when no block has a positive mean, and `measure_core_clipping` reports a negative peak instead of 0. (#62)
+- `measure_tonal_presence` computes the subject fraction from the number of points it actually sampled, so the fraction can change on an image whose width or height is not a multiple of the sampling step. (#61)
+- `scan_workspace` reads a FITS exposure time written with a `D` exponent (`1.25D+02`) instead of reporting `null`. (#63)
+
+Thanks to @loaff123, who found and fixed all three.
+
 ## 2.6.0
 
 **Gaia DR4 (PixInsight 1.9.6) is used where it is installed.** `run_plate_solve` and `run_spfc` were fixed to Gaia DR3/SP, so they ignored DR4 and failed on a machine that had only DR4 databases. `run_plate_solve` now takes the newest release the install reports valid (DR4, DR4/SP, DR3/SP, DR3, EDR3, DR2), and `run_spfc` leaves the catalog at the process's own default. Both take an optional `data_release` to force one. (#52)
