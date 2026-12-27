@@ -2,6 +2,15 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.6.2
+
+**Two fixes to what the comparison and scan tools report.** Each has unit tests on synthetic data; neither was run on a live PixInsight.
+
+- `compare_images` raises an error naming the channel when a pixel difference in the compared region is NaN or infinite. Before, it could report the views as identical with no mean difference. Two views holding the same infinity at a pixel also raise it. (#64)
+- `scan_workspace` joins FITS header strings continued over `CONTINUE` cards instead of cutting them off at the first card. (#66)
+
+Thanks to @loaff123 and @404rez for the fixes.
+
 ## 2.6.1
 
 **Three fixes to what the measurement and scan tools report.** Each has unit tests on synthetic data; none was run on a live PixInsight.
