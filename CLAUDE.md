@@ -83,7 +83,7 @@ npm test                        # the full suite; needs no PixInsight
 npm run docs:tools              # regenerate docs/tools.md (a test fails if it is stale)
 ```
 
-CI runs Node 22 and 24 on Linux, macOS and Windows. Before pushing, run `npm test` under Node 22 as well
+CI runs Node 22 and 24 on Linux and Windows, not on macOS. Before pushing, run `npm test` under Node 22 as well
 as your default Node (for example with nvm: `nvm use 22`, then `npm test`). Live tests in `test/live/`
 need a running PixInsight and run only with `PIXINSIGHT_CONNECTOR_LIVE=1`.
 
@@ -106,7 +106,7 @@ A change that works on one OS and breaks another is a bug, not a limitation.
   inspection), one implementation per OS.
 - **No POSIX path literals.** Use `path.join`. Use forward slashes only when handing a path to
   PixInsight, which accepts them everywhere.
-- **CI runs the full suite on Linux, macOS and Windows.** Green on one is not green.
+- **CI runs the full suite on Linux and Windows, not on macOS.** Green on one is not green.
 - **Degrade, never fail.** If an OS cannot supply something optional — a memory reading, a process
   start time — carry on without it. Never report it as a crash.
 - **Overrides always win:** `PIXINSIGHT_BIN` for the executable, `PIXINSIGHT_DIR` for the install root.

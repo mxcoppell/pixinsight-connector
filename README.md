@@ -102,7 +102,7 @@ A change that works on one OS and breaks another is a bug, not a limitation.
   inspection), one implementation per OS.
 - **No POSIX path literals.** Use `path.join`. Use forward slashes only when handing a path to
   PixInsight, which accepts them everywhere.
-- **CI runs the full suite on Linux, macOS and Windows.** Green on one is not green.
+- **CI runs the full suite on Linux and Windows, not on macOS.** Green on one is not green.
 - **Degrade, never fail.** If an OS cannot supply something optional — a memory reading, a process
   start time — carry on without it. Never report it as a crash.
 - **Overrides always win:** `PIXINSIGHT_BIN` for the executable, `PIXINSIGHT_DIR` for the install root.

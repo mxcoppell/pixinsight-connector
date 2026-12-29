@@ -1,5 +1,5 @@
 // Source-level guards against the path/URL mistakes that only break on Windows (or on a path with
-// a space in it), which the macOS/Linux legs of CI would otherwise never notice:
+// a space in it), which the Linux legs of CI would otherwise never notice:
 //
 // - `new URL(import.meta.url).pathname` yields `/D:/a/...` on Windows (path.join turns that into
 //   `D:\D:\a\...`) and keeps spaces percent-encoded (`%20`) on every OS. Use fileURLToPath().

@@ -5,8 +5,8 @@ Three kinds of contribution, three places:
 - **A PixInsight capability the connector has no tool for** — this file.
 - **A skill or a pack** (technique) — publish it in your own repository. No connector change is needed, and
   this repository does not list third-party skills or packs ([COMMUNITY.md](COMMUNITY.md)).
-- **A bug or a portability fix** — this file's development setup, then a PR. CI must be green on Linux,
-  macOS and Windows.
+- **A bug or a portability fix** — this file's development setup, then a PR. CI must be green on Linux
+  and Windows.
 
 Tool descriptions and docs carry no processing opinion: what a tool does and what its parameters mean,
 never which value to pick. See the separation rule in [AGENTS.md](AGENTS.md).
@@ -29,7 +29,7 @@ npm ci
 npm test
 ```
 
-CI runs Node 22 and 24 on Linux, macOS and Windows. Run `npm test` under Node 22 as well as your default
+CI runs Node 22 and 24 on Linux and Windows, not on macOS. Run `npm test` under Node 22 as well as your default
 Node before pushing; a newer local Node can hide an API that 22 lacks.
 
 - **Live tests** in `test/live/` drive a real PixInsight. They are skipped unless `PIXINSIGHT_CONNECTOR_LIVE=1`
