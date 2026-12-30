@@ -2,6 +2,18 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.6.3
+
+**Three fixes to what the scan and measurement tools report.** Each has unit tests on synthetic data; none was run on a live PixInsight.
+
+- `scan_workspace` reports `hasWCS: true` for a FITS CD matrix that has only the off-diagonal `CD1_2` and `CD2_1`, as a quarter-turn solution can. (#68)
+- `scan_workspace` takes an XISF file's filter, exposure and astrometric solution from its first image only, instead of mixing in those of later images. (#70)
+- `measure_highlight_texture` no longer picks a wrong automatic radius for a subject far down a tall mosaic. (#71)
+
+CI no longer runs the tests on macOS; macOS remains supported.
+
+Thanks to @loaff123 and @lord7a7 for the fixes.
+
 ## 2.6.2
 
 **Two fixes to what the comparison and scan tools report.** Each has unit tests on synthetic data; neither was run on a live PixInsight.
