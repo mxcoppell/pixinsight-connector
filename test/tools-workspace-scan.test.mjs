@@ -106,6 +106,17 @@ async function scanFiles(t, files) {
   return Object.fromEntries(out.files.map((f) => [f.rel, f]));
 }
 
+test('scan_workspace keeps the file but not metadata from a truncated XISF header', async (t) => {
+  const full = xisf(image(kw('FILTER', "'Ha'")));
+  const f = await scanFiles(t, {
+    'complete.xisf': full,
+    'truncated.xisf': full.subarray(0, full.length - 1),
+  });
+  assert.equal(f['complete.xisf'].filter, 'Ha');
+  assert.equal(f['truncated.xisf'].filter, null);
+  assert.equal(f['truncated.xisf'].geometry, undefined);
+});
+
 test('hasWCS: a processing history that only names an astrometric parameter is not a solution', async (t) => {
   const f = await scanFiles(t, { 'history.xisf': xisf(image(kw('FILT-1', "'Luminance'") + HISTORY)) });
   assert.equal(f['history.xisf'].hasWCS, false);

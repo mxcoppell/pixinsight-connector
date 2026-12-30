@@ -109,11 +109,12 @@ export function readXisfHeader(file) {
   try {
     fd = fs.openSync(file, 'r');
     const head = Buffer.alloc(16);
-    fs.readSync(fd, head, 0, 16, 0);
-    if (head.toString('latin1', 0, 8) !== 'XISF0100') return null;
-    const n = Math.min(head.readUInt32LE(8), MAX_HEADER);
+    if (fs.readSync(fd, head, 0, 16, 0) !== 16 || head.toString('latin1', 0, 8) !== 'XISF0100') return null;
+    const length = head.readUInt32LE(8);
+    if (!length || (length > MAX_HEADER && fs.fstatSync(fd).size < 16 + length)) return null;
+    const n = Math.min(length, MAX_HEADER);
     const buf = Buffer.alloc(n);
-    fs.readSync(fd, buf, 0, n, 16);
+    if (fs.readSync(fd, buf, 0, n, 16) !== n) return null;
     const elements = xmlElements(buf.toString('utf8'));
     const keywords = new Map();
     const properties = new Map();
