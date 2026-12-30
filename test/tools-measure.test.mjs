@@ -399,6 +399,15 @@ test('measure_highlight_texture includes complete shell blocks at the image edge
   assert.equal(out.block_count, 4);
 });
 
+test('measure_highlight_texture keeps the same radius across row 65536 in a tall mosaic', async () => {
+  for (const cy of [96, 65536]) {
+    const img = new FakeImage(160, cy + 96, 1, (x, y) => (Math.abs(x - 80) <= 24 && Math.abs(y - cy) <= 24 ? 1 : 0));
+    img.median = () => 0; // Background is the majority. Avoid materializing the full mosaic.
+    const out = parse(await byName.measure_highlight_texture.handler(runtimeApi({ L: img }).api, { view_id: 'L' }));
+    assert.deepEqual(out.roi, { cx: 80, cy, radius: 50 });
+  }
+});
+
 test('measure_highlight_texture measures the reference over the current ROI and reports retention ratios', async () => {
   const { api, emitted } = compilingApi({ replies: [shell(0.01), shell(0.04, { shellTonalSpan: 0.4 })] });
   const out = parse(await byName.measure_highlight_texture.handler(api, { view_id: 'after', reference_id: 'before' }));

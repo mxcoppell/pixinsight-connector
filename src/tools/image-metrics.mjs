@@ -1004,7 +1004,7 @@ async function shellTexture(api, viewId, roi) {
             if (y + probeD < H && getLum(x, y + probeD) > subjectThreshold) bn++;
             if (bn >= 2) {
               swx += x * lum; swy += y * lum; sw += lum;
-              coords.push(x * 65536 + y);
+              coords.push(y * W + x);
             }
           }
         }
@@ -1014,8 +1014,8 @@ async function shellTexture(api, viewId, roi) {
       // Compute 90th-percentile radius
       var dists = [];
       for (var i = 0; i < coords.length; i++) {
-        var sx = Math.floor(coords[i] / 65536);
-        var sy = coords[i] % 65536;
+        var sx = coords[i] % W;
+        var sy = Math.floor(coords[i] / W);
         var dx2 = sx - roiCx, dy2 = sy - roiCy;
         dists.push(Math.sqrt(dx2*dx2 + dy2*dy2));
       }
