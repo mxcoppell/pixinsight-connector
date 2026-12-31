@@ -2,6 +2,14 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.6.4
+
+**One fix to what the workspace scan reports.** It has unit tests on local fixtures; it was not run on a live PixInsight.
+
+- `scan_workspace` lists a truncated XISF file without metadata instead of reporting partial values from its incomplete header. (#73)
+
+Thanks to @Bulquerque for the fix.
+
 ## 2.6.3
 
 **Three fixes to what the scan and measurement tools report.** Each has unit tests on synthetic data; none was run on a live PixInsight.
