@@ -2,6 +2,14 @@
 
 Each release's full notes are on its [GitHub release](https://github.com/mxcoppell/pixinsight-connector/releases).
 
+## 2.6.5
+
+**The workspace scan reads the headers of multi-image XISF files faster.** It was checked on synthetic files; it was not run on a live PixInsight.
+
+- `scan_workspace` stops decoding an XISF header at the second image, since it reports only the first. A malformed character reference in a later image no longer leaves the file without metadata. (#75)
+
+Thanks to @Bulquerque for the improvement.
+
 ## 2.6.4
 
 **One fix to what the workspace scan reports.** It has unit tests on local fixtures; it was not run on a live PixInsight.
