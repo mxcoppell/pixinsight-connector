@@ -57,9 +57,8 @@ function unquote(v) {
 // The elements of an XML header, each { name, attrs, text }; text is what follows the start tag up to the
 // next tag ('' for a self-closing element). Comments and CDATA are skipped, so text that merely mentions a
 // keyword or a property (a processing history) is never read as one.
-function xmlElements(xml) {
+function* xmlElements(xml) {
   const clean = xml.replace(/<!--[\s\S]*?-->/g, '').replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '');
-  const out = [];
   for (const m of clean.matchAll(/<([A-Za-z_][\w:.-]*)((?:\s+[A-Za-z_][\w:.-]*\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g)) {
     const attrs = {};
     for (const a of m[2].matchAll(/([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = decodeXml(a[2] ?? a[3]);
@@ -69,9 +68,8 @@ function xmlElements(xml) {
       const end = clean.indexOf('<', start);
       text = decodeXml(clean.slice(start, end === -1 ? undefined : end));
     }
-    out.push({ name: m[1], attrs, text });
+    yield { name: m[1], attrs, text };
   }
-  return out;
 }
 
 // headerFacts({ keywords, properties, geometry, colorSpace }) -> what scan_workspace reports.
